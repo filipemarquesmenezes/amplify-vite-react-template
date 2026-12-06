@@ -37,13 +37,22 @@ function App() {
     }
   }
 
+  async function deleteTodo(id: number) {
+    const { error } = await backend.from("todos").delete().eq("id", id);
+    if (!error) {
+      await loadTodos();
+    }
+  }
+
   return (
     <main>
       <h1>My todos</h1>
       <button onClick={() => void createTodo()}>+ new</button>
       <ul>
         {todos.map((todo) => (
-          <li key={todo.id}>{todo.content}</li>
+          <li key={todo.id} onClick={() => void deleteTodo(todo.id)}>
+            {todo.content}
+          </li>
         ))}
       </ul>
       <div>
