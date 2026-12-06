@@ -1,26 +1,46 @@
 import { useEffect, useState } from "react";
-import type { Schema } from "../amplify/data/resource";
-import { generateClient } from "aws-amplify/data";
+import { createClient } from "@aws-amplifygen3/backend-client-js";
 
-const client = generateClient<Schema>();
+interface Todo {
+  id: number;
+  content: string | null;
+}
+
+const backend = createClient(
+  import.meta.env.AMPLIFY_BACKEND_URL,
+  import.meta.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY
+);
 
 function App() {
-  const [todos, setTodos] = useState<Array<Schema["Todo"]["type"]>>([]);
+  const [todos, setTodos] = useState<Todo[]>([]);
+
+  async function loadTodos() {
+    const { data, error } = await backend
+      .from("todos")
+      .select("id, content")
+      .order("id", { ascending: true });
+    if (!error && data) {
+      setTodos(data as Todo[]);
+    }
+  }
 
   useEffect(() => {
-    client.models.Todo.observeQuery().subscribe({
-      next: (data) => setTodos([...data.items]),
-    });
+    void loadTodos();
   }, []);
 
-  function createTodo() {
-    client.models.Todo.create({ content: window.prompt("Todo content") });
+  async function createTodo() {
+    const content = window.prompt("Todo content");
+    if (!content) return;
+    const { error } = await backend.from("todos").insert({ content });
+    if (!error) {
+      await loadTodos();
+    }
   }
 
   return (
     <main>
       <h1>My todos</h1>
-      <button onClick={createTodo}>+ new</button>
+      <button onClick={() => void createTodo()}>+ new</button>
       <ul>
         {todos.map((todo) => (
           <li key={todo.id}>{todo.content}</li>
