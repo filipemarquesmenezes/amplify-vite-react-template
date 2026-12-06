@@ -5,5 +5,12 @@
     "build": "npm run build",
     "output_directory": "dist"
   },
-  "backend": {}
+  "backend": {
+    "auth": {
+      "appName": "My Todos",
+      "emailAndPassword": {
+        "enabled": true
+      }
+    }
+  }
 }
