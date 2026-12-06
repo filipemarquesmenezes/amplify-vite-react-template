@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
+import { version } from "../package.json";
 
 interface Todo {
   id: number;
@@ -281,6 +282,7 @@ function App() {
         <a href="https://docs.amplify.aws/react/start/quickstart/#make-frontend-updates">
           Continue the Amplify tutorial
         </a>
+        <small className="app-version">v{version}</small>
       </footer>
     </main>
   );
