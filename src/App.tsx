@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
+import { version } from "../package.json";
 
 interface Todo {
   id: number;
@@ -43,6 +44,9 @@ function App() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [todos, setTodos] = useState<Todo[]>([]);
+  const [todoContent, setTodoContent] = useState("");
+  const [creatingTodo, setCreatingTodo] = useState(false);
+  const [todoError, setTodoError] = useState<string | null>(null);
 
   async function loadTodos() {
     const { data, error } = await backend
@@ -120,14 +124,27 @@ function App() {
   async function handleSignOut() {
     await backend.auth.signOut();
     setUser(null);
+    setTodoContent("");
+    setTodoError(null);
   }
 
-  async function createTodo() {
-    const content = window.prompt("Todo content");
-    if (!content) return;
-    const { error } = await backend.from("todos").insert({ content });
-    if (!error) {
+  async function createTodo(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const content = todoContent.trim();
+    if (!content || creatingTodo) return;
+
+    setTodoError(null);
+    setCreatingTodo(true);
+    try {
+      const { error } = await backend.from("todos").insert({ content });
+      if (error) {
+        setTodoError("Could not add the task. Please try again.");
+        return;
+      }
+      setTodoContent("");
       await loadTodos();
+    } finally {
+      setCreatingTodo(false);
     }
   }
 
@@ -140,44 +157,50 @@ function App() {
 
   if (checkingSession) {
     return (
-      <main className="auth-card">
-        <p>Checking sign-in…</p>
+      <main className="panel auth-card">
+        <p role="status">Checking sign-in…</p>
       </main>
     );
   }
 
   if (!user) {
     return (
-      <main className="auth-card">
+      <main className="panel auth-card">
         <h1>{isSignUp ? "Create account" : "Sign in"}</h1>
         <form className="auth-form" onSubmit={(e) => void handleAuthSubmit(e)}>
           {isSignUp && (
-            <input
-              type="text"
-              placeholder="Name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              autoComplete="name"
-            />
+            <label className="field">
+              Name (optional)
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                autoComplete="name"
+              />
+            </label>
           )}
-          <input
-            type="email"
-            placeholder="Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            autoComplete="email"
-          />
-          <input
-            type="password"
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            minLength={8}
-            autoComplete={isSignUp ? "new-password" : "current-password"}
-          />
-          {authError && <p className="auth-error">{authError}</p>}
+          <label className="field">
+            Email
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              autoComplete="email"
+            />
+          </label>
+          <label className="field">
+            Password
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              minLength={8}
+              autoComplete={isSignUp ? "new-password" : "current-password"}
+            />
+          </label>
+          {authError && <p className="form-error" role="alert">{authError}</p>}
           <button type="submit" disabled={submitting}>
             {submitting
               ? "Please wait…"
@@ -203,26 +226,64 @@ function App() {
   }
 
   return (
-    <main>
-      <h1>{user.email ? `${user.email}'s todos` : "My todos"}</h1>
-      <button onClick={() => void createTodo()}>+ new</button>
-      <ul>
-        {todos.map((todo) => (
-          <li key={todo.id} onClick={() => void deleteTodo(todo.id)}>
-            {todo.content}
-          </li>
-        ))}
-      </ul>
-      <div>
-        🥳 App successfully hosted. Try creating a new todo.
-        <br />
+    <main className="panel todos-card">
+      <header className="todos-header">
+        <div>
+          <h1>My todos</h1>
+          {user.email && <p className="account-email">{user.email}</p>}
+        </div>
+        <button
+          type="button"
+          className="secondary-button"
+          disabled={creatingTodo}
+          onClick={() => void handleSignOut()}
+        >
+          Sign out
+        </button>
+      </header>
+
+      <form className="todo-form" onSubmit={(e) => void createTodo(e)}>
+        <label className="field">
+          New task
+          <input
+            type="text"
+            value={todoContent}
+            onChange={(e) => setTodoContent(e.target.value)}
+            required
+            readOnly={creatingTodo}
+            enterKeyHint="done"
+          />
+        </label>
+        <button type="submit" disabled={creatingTodo}>
+          {creatingTodo ? "Adding…" : "Add task"}
+        </button>
+        {todoError && <p className="form-error" role="alert">{todoError}</p>}
+      </form>
+
+      {todos.length > 0 && (
+        <ul className="todo-list">
+          {todos.map((todo) => (
+            <li key={todo.id} className="todo-item">
+              <span id={`todo-${todo.id}`}>{todo.content}</span>
+              <button
+                type="button"
+                className="delete-button"
+                aria-describedby={`todo-${todo.id}`}
+                onClick={() => void deleteTodo(todo.id)}
+              >
+                Delete
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <footer className="todos-footer">
         <a href="https://docs.amplify.aws/react/start/quickstart/#make-frontend-updates">
-          Review next step of this tutorial.
+          Continue the Amplify tutorial
         </a>
-      </div>
-      <button className="sign-out" onClick={() => void handleSignOut()}>
-        Sign out
-      </button>
+        <small className="app-version">v{version}</small>
+      </footer>
     </main>
   );
 }
