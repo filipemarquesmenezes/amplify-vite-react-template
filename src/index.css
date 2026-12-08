@@ -205,3 +205,24 @@ button:not(:disabled):hover {
     grid-column: 1 / -1;
   }
 }
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #666;
+  font-size: 0.85em;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #ddd;
+}
+
+.social-btn {
+  background-color: #24292f;
+  width: 100%;
+}

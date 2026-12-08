@@ -10,6 +10,12 @@
       "appName": "My Todos",
       "emailAndPassword": {
         "enabled": true
+      },
+      "socialProviders": {
+        "github": {
+          "clientId": "Ov23li8ree2yBZDdMoes",
+          "clientSecret": "${env:GITHUB_CLIENT_SECRET}"
+        }
       }
     }
   }

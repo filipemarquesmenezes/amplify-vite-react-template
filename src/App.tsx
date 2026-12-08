@@ -13,6 +13,11 @@ interface AuthUser {
   name?: string;
 }
 
+interface SocialProvider {
+  id: string;
+  name: string;
+}
+
 const backend = createClient(
   import.meta.env.AMPLIFY_BACKEND_URL,
   import.meta.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY
@@ -43,6 +48,7 @@ function App() {
   const [name, setName] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [socialProviders, setSocialProviders] = useState<SocialProvider[]>([]);
   const [todos, setTodos] = useState<Todo[]>([]);
   const [todoContent, setTodoContent] = useState("");
   const [creatingTodo, setCreatingTodo] = useState(false);
@@ -61,9 +67,13 @@ function App() {
   useEffect(() => {
     let active = true;
     async function checkSession() {
-      const { data } = await backend.auth.getSession();
+      const [sessionRes, methodsRes] = await Promise.all([
+        backend.auth.getSession(),
+        backend.auth.getMethods(),
+      ]);
       if (!active) return;
-      setUser(data.session?.user ?? null);
+      setUser(sessionRes.data.session?.user ?? null);
+      setSocialProviders(methodsRes.data?.social ?? []);
       setCheckingSession(false);
     }
     void checkSession();
@@ -128,6 +138,26 @@ function App() {
     setTodoError(null);
   }
 
+  async function handleSocialSignIn(providerId: string) {
+    setAuthError(null);
+    setSubmitting(true);
+    try {
+      const { data, error } = await backend.auth.signIn.social({
+        provider: providerId,
+        callbackURL: window.location.origin,
+      });
+      if (error) {
+        setAuthError(formatAuthError(error));
+        return;
+      }
+      if (data?.url) {
+        window.location.assign(data.url);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   async function createTodo(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const content = todoContent.trim();
@@ -167,6 +197,22 @@ function App() {
     return (
       <main className="panel auth-card">
         <h1>{isSignUp ? "Create account" : "Sign in"}</h1>
+        {socialProviders.length > 0 && (
+          <>
+            {socialProviders.map((provider) => (
+              <button
+                key={provider.id}
+                type="button"
+                className="social-btn"
+                disabled={submitting}
+                onClick={() => void handleSocialSignIn(provider.id)}
+              >
+                Continue with {provider.name}
+              </button>
+            ))}
+            <div className="auth-divider">or</div>
+          </>
+        )}
         <form className="auth-form" onSubmit={(e) => void handleAuthSubmit(e)}>
           {isSignUp && (
             <label className="field">
